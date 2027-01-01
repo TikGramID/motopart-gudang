@@ -3,10 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import {
   fetchProducts,
   fetchMotorModels,
+  fetchCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
   createProduct,
   updateProduct,
   adjustStock,
   hasMovements,
+  type ItemCategory,
 } from '../lib/api'
 import { formatNum } from '../lib/format'
 import type { MotorModel, Product } from '../lib/types'
@@ -58,6 +63,7 @@ export default function Barang() {
   const nav = useNavigate()
   const [products, setProducts] = useState<Product[] | null>(null)
   const [models, setModels] = useState<MotorModel[]>([])
+  const [categories, setCategories] = useState<ItemCategory[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [fKategori, setFKategori] = useState('')
@@ -65,21 +71,34 @@ export default function Barang() {
   const [showNonActive, setShowNonActive] = useState(false)
   const [editing, setEditing] = useState<Product | 'new' | null>(null)
   const [stockEdit, setStockEdit] = useState<Product | null>(null)
+  const [showCats, setShowCats] = useState(false)
 
   const reload = () =>
     fetchProducts()
       .then(setProducts)
       .catch((e) => setErr(String(e.message ?? e)))
 
+  const reloadCats = () =>
+    fetchCategories()
+      .then(setCategories)
+      .catch(() => {})
+
   useEffect(() => {
     reload()
+    reloadCats()
     fetchMotorModels().then(setModels).catch(() => {})
   }, [])
 
-  const categories = useMemo(
-    () => Array.from(new Set((products ?? []).map((p) => p.category).filter(Boolean))) as string[],
-    [products],
-  )
+  // Gabungan kategori dari tabel + kategori yang masih dipakai barang
+  const kategoriOptions = useMemo(() => {
+    const set = new Set<string>()
+    categories.forEach((c) => set.add(c.name))
+    ;(products ?? []).forEach((p) => {
+      if (p.category) set.add(p.category)
+    })
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'))
+  }, [categories, products])
+
   const brands = useMemo(
     () => Array.from(new Set((products ?? []).map((p) => p.brand).filter(Boolean))) as string[],
     [products],
@@ -99,10 +118,16 @@ export default function Barang() {
         title="Daftar Barang"
         subtitle="Cari part, cek sisa stok dan lokasi rak, lalu langsung catat keluar."
         action={
-          <button className="btn-primary" onClick={() => setEditing('new')}>
-            <span className="material-symbols-outlined text-title-lg" aria-hidden>add</span>
-            <span>Tambah barang</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <button className="btn-secondary" onClick={() => setShowCats(true)}>
+              <span className="material-symbols-outlined text-title-lg" aria-hidden>category</span>
+              <span>Kelola jenis</span>
+            </button>
+            <button className="btn-primary" onClick={() => setEditing('new')}>
+              <span className="material-symbols-outlined text-title-lg" aria-hidden>add</span>
+              <span>Tambah barang</span>
+            </button>
+          </div>
         }
       />
 
@@ -133,7 +158,7 @@ export default function Barang() {
             onChange={(e) => setFKategori(e.target.value)}
           >
             <option value="">Semua kategori</option>
-            {categories.map((c) => <option key={c}>{c}</option>)}
+            {kategoriOptions.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-gutter-xs md:w-44">
@@ -165,20 +190,26 @@ export default function Barang() {
       ) : filtered.length === 0 ? (
         <div className="flex flex-col gap-gutter-md">
           <EmptyState
-            title="Barang tidak ditemukan"
-            body="Tidak ada sparepart yang cocok dengan kata kunci atau filter tersebut. Coba periksa part number atau reset filter."
+            title={products.length === 0 ? 'Gudang masih kosong' : 'Barang tidak ditemukan'}
+            body={
+              products.length === 0
+                ? 'Belum ada barang yang didata. Klik "Tambah barang" untuk mulai mengisi stok gudang.'
+                : 'Tidak ada sparepart yang cocok dengan kata kunci atau filter tersebut. Coba periksa part number atau reset filter.'
+            }
           />
-          <button
-            type="button"
-            className="btn-secondary self-center"
-            onClick={() => {
-              setQ('')
-              setFKategori('')
-              setFMerek('')
-            }}
-          >
-            Reset pencarian
-          </button>
+          {products.length > 0 && (
+            <button
+              type="button"
+              className="btn-secondary self-center"
+              onClick={() => {
+                setQ('')
+                setFKategori('')
+                setFMerek('')
+              }}
+            >
+              Reset pencarian
+            </button>
+          )}
         </div>
       ) : (
         <div id="inventory-table-wrap" className="card-interactive overflow-x-auto">
@@ -269,6 +300,7 @@ export default function Barang() {
         <ProductModal
           product={editing === 'new' ? null : editing}
           models={models}
+          categories={categories}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)
@@ -287,6 +319,15 @@ export default function Barang() {
           }}
         />
       )}
+
+      {showCats && (
+        <CategoryModal
+          categories={categories}
+          usageCount={(name) => (products ?? []).filter((p) => p.category === name).length}
+          onClose={() => setShowCats(false)}
+          onChanged={reloadCats}
+        />
+      )}
     </>
   )
 }
@@ -294,11 +335,13 @@ export default function Barang() {
 function ProductModal({
   product,
   models,
+  categories,
   onClose,
   onSaved,
 }: {
   product: Product | null
   models: MotorModel[]
+  categories: ItemCategory[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -326,6 +369,10 @@ function ProductModal({
   const [localErr, setLocalErr] = useState<string | null>(null)
 
   const set = (k: keyof typeof f, v: string | boolean) => setF((prev) => ({ ...prev, [k]: v }))
+
+  const katOptions = Array.from(
+    new Set([...categories.map((c) => c.name), ...(f.category ? [f.category] : [])]),
+  )
 
   async function save() {
     setLocalErr(null)
@@ -410,7 +457,10 @@ function ProductModal({
           </select>
         </Field>
         <Field label="Kategori">
-          <input className="input" value={f.category} onChange={(e) => set('category', e.target.value)} list="kat-list" />
+          <select className="input" value={f.category} onChange={(e) => set('category', e.target.value)}>
+            <option value="">—</option>
+            {katOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
         </Field>
         <Field label="Lokasi rak">
           <input className="input font-mono" placeholder="A1-02" value={f.shelf_location} onChange={(e) => set('shelf_location', e.target.value)} />
@@ -445,7 +495,6 @@ function ProductModal({
       </div>
 
       <datalist id="brand-list">{Array.from(new Set(models.map((m) => m.brand))).map((b) => <option key={b} value={b} />)}</datalist>
-      <datalist id="kat-list"><option value="Rem" /><option value="Mesin & CVT" /><option value="Oli & Cairan" /><option value="Kelistrikan" /><option value="Bodi" /></datalist>
 
       <Field label="Cocok untuk motor (pilih satu atau lebih)">
         <div className="max-h-44 overflow-y-auto rounded border border-light-outline-variant divide-y divide-light-outline-variant">
@@ -482,6 +531,178 @@ function ProductModal({
           </button>
         </div>
       </div>
+    </Modal>
+  )
+}
+
+function CategoryModal({
+  categories,
+  usageCount,
+  onClose,
+  onChanged,
+}: {
+  categories: ItemCategory[]
+  usageCount: (name: string) => number
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const [newName, setNewName] = useState('')
+  const [editId, setEditId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  function handleErr(e: any) {
+    const msg = String(e.message ?? e)
+    if (msg.includes('duplicate') || msg.includes('unique')) setErr('Jenis barang itu sudah ada.')
+    else setErr(msg)
+  }
+
+  async function add() {
+    const name = newName.trim()
+    setErr(null)
+    if (!name) return
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      setErr('Jenis barang itu sudah ada.')
+      return
+    }
+    setBusy(true)
+    try {
+      await createCategory(name)
+      setNewName('')
+      onChanged()
+    } catch (e: any) {
+      handleErr(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rename() {
+    if (!editId) return
+    const name = editName.trim()
+    setErr(null)
+    if (!name) return
+    if (categories.some((c) => c.id !== editId && c.name.toLowerCase() === name.toLowerCase())) {
+      setErr('Jenis barang itu sudah ada.')
+      return
+    }
+    setBusy(true)
+    try {
+      await updateCategory(editId, name)
+      setEditId(null)
+      onChanged()
+    } catch (e: any) {
+      handleErr(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(c: ItemCategory) {
+    setErr(null)
+    const used = usageCount(c.name)
+    if (used > 0) {
+      setErr(`"${c.name}" masih dipakai ${used} barang. Ganti kategori barang itu dulu, baru hapus jenisnya.`)
+      return
+    }
+    if (!window.confirm(`Hapus jenis barang "${c.name}"?`)) return
+    setBusy(true)
+    try {
+      await deleteCategory(c.id)
+      onChanged()
+    } catch (e: any) {
+      setErr(String(e.message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Kelola jenis barang" onClose={onClose}>
+      <ErrorBanner msg={err} />
+
+      <div className="flex gap-gutter-sm items-end">
+        <div className="flex-1">
+          <Field label="Jenis barang baru">
+            <input
+              className="input"
+              placeholder="mis. ban, aki, busi…"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  add()
+                }
+              }}
+            />
+          </Field>
+        </div>
+        <button type="button" className="btn-primary" onClick={add} disabled={busy || !newName.trim()}>
+          Tambah
+        </button>
+      </div>
+
+      {categories.length === 0 ? (
+        <p className="font-body text-body-md text-light-on-surface-variant">
+          Belum ada jenis barang. Tambahkan lewat kolom di atas.
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-light-outline-variant border border-light-outline-variant rounded overflow-hidden">
+          {categories.map((c) => {
+            const used = usageCount(c.name)
+            return (
+              <li key={c.id} className="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm">
+                {editId === c.id ? (
+                  <>
+                    <input
+                      className="input flex-1"
+                      value={editName}
+                      autoFocus
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          rename()
+                        }
+                      }}
+                    />
+                    <button type="button" className="btn-primary" onClick={rename} disabled={busy}>Simpan</button>
+                    <button type="button" className="btn-secondary" onClick={() => setEditId(null)} disabled={busy}>Batal</button>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-body text-body-md text-light-on-surface flex-1 min-w-0 truncate">{c.name}</span>
+                    <span className="font-label text-label-md text-light-on-surface-variant shrink-0 tabular-nums">
+                      {used} barang
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Ubah nama"
+                      onClick={() => {
+                        setErr(null)
+                        setEditId(c.id)
+                        setEditName(c.name)
+                      }}
+                    >
+                      <span className="material-symbols-outlined text-title-lg" aria-hidden>edit</span>
+                    </button>
+                    <button type="button" className="btn-icon" title="Hapus" onClick={() => remove(c)} disabled={busy}>
+                      <span className="material-symbols-outlined text-title-lg" aria-hidden>delete</span>
+                    </button>
+                  </>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <p className="font-body text-body-md text-light-on-surface-variant">
+        Jenis barang dipakai sebagai pilihan saat menambah atau mengedit barang. Menghapus jenis tidak mengubah data barang yang sudah ada.
+      </p>
     </Modal>
   )
 }

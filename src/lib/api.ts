@@ -171,6 +171,35 @@ export async function createMotorModels(rows: Omit<import('../lib/types').MotorM
   if (error) throw error
 }
 
+export interface ItemCategory {
+  id: string
+  name: string
+}
+
+export async function fetchCategories(): Promise<ItemCategory[]> {
+  const { data, error } = await requireSupabase()
+    .from('item_categories')
+    .select('*')
+    .order('name')
+  if (error) throw error
+  return (data ?? []) as ItemCategory[]
+}
+
+export async function createCategory(name: string): Promise<void> {
+  const { error } = await requireSupabase().from('item_categories').insert({ name: name.trim() })
+  if (error) throw error
+}
+
+export async function updateCategory(id: string, name: string): Promise<void> {
+  const { error } = await requireSupabase().from('item_categories').update({ name: name.trim() }).eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('item_categories').delete().eq('id', id)
+  if (error) throw error
+}
+
 export async function importProducts(
   inputs: import('../lib/types').ProductInput[],
   initialStock: Record<string, number>,

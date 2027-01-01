@@ -142,3 +142,22 @@ drop policy if exists movements_select on stock_movements;
 create policy movements_select on stock_movements for select using (true);
 drop policy if exists movements_insert on stock_movements;
 create policy movements_insert on stock_movements for insert with check (true);
+
+-- ============================================================================
+-- v2.1: Jenis/kategori barang (item_categories) — dikelola manual dari aplikasi
+-- ============================================================================
+
+create table if not exists item_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  created_at timestamptz default now()
+);
+
+alter table item_categories enable row level security;
+
+drop policy if exists item_categories_rw on item_categories;
+create policy item_categories_rw on item_categories for all using (true) with check (true);
+
+-- Kategori bawaan (opsional, bisa diubah/dihapus dari aplikasi)
+insert into item_categories (name) values ('Rem'), ('Mesin & CVT'), ('Oli & Cairan'), ('Kelistrikan'), ('Bodi')
+on conflict (name) do nothing;
