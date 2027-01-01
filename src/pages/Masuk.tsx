@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchProducts, createMovements } from '../lib/api'
 import { todayISO, formatNum } from '../lib/format'
 import type { Product } from '../lib/types'
-import { PageHeader, ErrorBanner, Field, Modal } from '../components/ui'
+import { PageHeader, ErrorBanner, Field, Modal, SuccessBanner } from '../components/ui'
 
 interface Line {
   product_id: string
@@ -54,20 +54,24 @@ export default function Masuk() {
     }
     setBusy(true)
     try {
-      await createMovements('masuk', { moved_at: date, supplier: supplier.trim() || null, note: note.trim() || null },
+      await createMovements(
+        'masuk',
+        { moved_at: date, supplier: supplier.trim() || null, note: note.trim() || null },
         validLines.map((l) => ({
           product_id: l.product_id,
           quantity: Math.round(Number(l.qty)),
           unit_price: l.price.trim() === '' ? null : Number(l.price),
         })),
       )
-      setDetail(validLines.map((l) => ({
-        name: active.find((p) => p.id === l.product_id)?.name ?? '',
-        qty: Math.round(Number(l.qty)),
-      })))
+      setDetail(
+        validLines.map((l) => ({
+          name: active.find((p) => p.id === l.product_id)?.name ?? '',
+          qty: Math.round(Number(l.qty)),
+        })),
+      )
       setLines([{ product_id: '', qty: '', price: '' }])
       setNote('')
-      setOk('Barang masuk berhasil dicatat.')
+      setOk('Barang masuk berhasil disimpan. Stok bertambah otomatis.')
       okTimer.current = window.setTimeout(() => setOk(null), 5000)
     } catch (e: any) {
       setErr(String(e.message ?? e))
@@ -78,13 +82,13 @@ export default function Masuk() {
 
   return (
     <>
-      <PageHeader title="Catat barang masuk" subtitle="Tambah stok dari supplier. Stok bertambah otomatis." />
+      <PageHeader
+        title="Catat Barang Masuk"
+        subtitle="Tambah stok dari supplier. Stok bertambah otomatis."
+      />
+
+      {ok && <SuccessBanner msg={ok} />}
       <ErrorBanner msg={err} />
-      {ok && (
-        <div role="status" className="rounded bg-safe-bg text-safe-on p-3 font-body-md flex items-center gap-2">
-          <span className="material-symbols-outlined" aria-hidden>check_circle</span>{ok}
-        </div>
-      )}
 
       <section className="card p-gutter-md flex flex-col gap-gutter-md">
         <div className="grid sm:grid-cols-2 gap-gutter-md">
@@ -96,10 +100,10 @@ export default function Masuk() {
           </Field>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="font-label-md text-ink">Daftar barang masuk</span>
+        <div className="flex flex-col gap-gutter-sm">
+          <span className="font-label text-label-md text-light-on-surface">Daftar barang masuk</span>
           {lines.map((l, i) => (
-            <div key={i} className="grid grid-cols-[1fr_110px_130px_44px] gap-2 items-center">
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_110px_130px_44px] gap-gutter-sm items-center">
               <select className="input" value={l.product_id} onChange={(e) => onPick(i, e.target.value)}>
                 <option value="">— Pilih barang —</option>
                 {active.map((p) => (
@@ -108,23 +112,40 @@ export default function Masuk() {
                   </option>
                 ))}
               </select>
-              <input className="input tabular-nums" type="number" min="1" placeholder="Jumlah" value={l.qty}
-                onChange={(e) => setLine(i, { qty: e.target.value })} />
-              <input className="input tabular-nums" type="number" min="0" placeholder="Harga beli" value={l.price}
-                onChange={(e) => setLine(i, { price: e.target.value })} />
+              <input
+                className="input tabular-nums"
+                type="number"
+                min="1"
+                placeholder="Jumlah"
+                value={l.qty}
+                onChange={(e) => setLine(i, { qty: e.target.value })}
+              />
+              <input
+                className="input tabular-nums"
+                type="number"
+                min="0"
+                placeholder="Harga beli"
+                value={l.price}
+                onChange={(e) => setLine(i, { price: e.target.value })}
+              />
               <button
                 type="button"
-                className="min-h-touch-min min-w-touch-min rounded hover:bg-surface-low text-ink-soft disabled:opacity-40"
+                className="min-h-touch-min min-w-touch-min rounded hover:bg-light-surface-container-low text-light-on-surface-variant disabled:opacity-40"
                 onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))}
                 disabled={lines.length === 1}
                 aria-label="Hapus baris"
               >
-                <span className="material-symbols-outlined" aria-hidden>delete</span>
+                <span className="material-symbols-outlined text-title-lg" aria-hidden>delete</span>
               </button>
             </div>
           ))}
-          <button type="button" className="btn-secondary self-start" onClick={() => setLines((prev) => [...prev, { product_id: '', qty: '', price: '' }])}>
-            <span className="material-symbols-outlined" aria-hidden>add</span>Tambah baris
+          <button
+            type="button"
+            className="btn-secondary self-start"
+            onClick={() => setLines((prev) => [...prev, { product_id: '', qty: '', price: '' }])}
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden>add</span>
+            Tambah baris
           </button>
         </div>
 
@@ -139,12 +160,16 @@ export default function Masuk() {
 
       {detail && (
         <Modal title="Barang masuk tersimpan" onClose={() => setDetail(null)}>
-          <ul className="flex flex-col gap-1 font-body-md text-ink">
+          <ul className="flex flex-col gap-gutter-xs font-body text-body-md text-light-on-surface">
             {detail.map((d, i) => (
-              <li key={i} className="tabular-nums">• {d.name} — +{formatNum(d.qty)}</li>
+              <li key={i} className="tabular-nums">
+                • {d.name} — +{formatNum(d.qty)}
+              </li>
             ))}
           </ul>
-          <button className="btn-primary" onClick={() => setDetail(null)}>Tutup</button>
+          <button className="btn-primary" onClick={() => setDetail(null)}>
+            Tutup
+          </button>
         </Modal>
       )}
     </>

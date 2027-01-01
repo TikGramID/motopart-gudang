@@ -1,50 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchMovements, requireSupabase } from '../lib/api'
+import { fetchMovements } from '../lib/api'
 import { formatDateTime, formatNum } from '../lib/format'
 import type { StockMovement } from '../lib/types'
-import { PageHeader, ErrorBanner, EmptyState, Field } from '../components/ui'
+import { PageHeader, ErrorBanner, EmptyState, Field, SuccessBanner } from '../components/ui'
+
+const TYPE_META: Record<string, { label: string; icon: string; cls: string }> = {
+  masuk: { label: 'Masuk', icon: 'move_to_inbox', cls: 'text-status-safe' },
+  keluar: { label: 'Keluar', icon: 'outbox', cls: 'text-accent' },
+  koreksi: { label: 'Koreksi', icon: 'edit_note', cls: 'text-light-tertiary' },
+}
 
 interface Filters {
-  product_id?: string
   type?: 'masuk' | 'keluar' | 'koreksi' | ''
   from?: string
   to?: string
-  limit?: number
-}
-
-const TYPE_META: Record<string, { label: string; icon: string; cls: string }> = {
-  masuk: { label: 'Masuk', icon: 'input', cls: 'text-safe' },
-  keluar: { label: 'Keluar', icon: 'output', cls: 'text-accent' },
-  koreksi: { label: 'Koreksi', icon: 'edit_note', cls: 'text-tertiary' },
 }
 
 export default function Riwayat() {
   const [movements, setMovements] = useState<StockMovement[] | null>(null)
+  const [all, setAll] = useState<StockMovement[]>([])
   const [filters, setFilters] = useState<Filters>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [ok, setOk] = useState<string | null>(null)
-  const [showDelete, setShowDelete] = useState<{ id: string; confirm: () => Promise<void> } | null>(null)
   const okTimer = useRef<number>()
+
+  async function load() {
+    const result = await fetchMovements({ limit: 500 })
+    setAll(result)
+    return result
+  }
 
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      try {
-        const result = await fetchMovements({ limit: 500 })
-        if (alive) setMovements(result)
-      } catch (e) {
-        if (alive) setErr(String(e))
-      }
-    })()
-    return () => { alive = false }
+    load()
+      .then((r) => alive && setMovements(r))
+      .catch((e) => alive && setErr(String(e.message ?? e)))
+    return () => {
+      alive = false
+      window.clearTimeout(okTimer.current)
+    }
   }, [])
 
   async function refresh() {
     setBusy(true)
     try {
-      const result = await fetchMovements({ limit: 500 })
-      setMovements(result)
+      await load()
       setOk('Data diperbarui.')
       okTimer.current = window.setTimeout(() => setOk(null), 5000)
     } catch (e: any) {
@@ -54,150 +55,114 @@ export default function Riwayat() {
     }
   }
 
-  function delConfirm(id: string) {
-    setShowDelete({
-      id,
-      confirm: async () => {
-        setBusy(true)
-        try {
-          const { error } = await requireSupabase()
-            .from('stock_movements')
-            .delete()
-            .eq('id', id)
-          if (error) throw error
-          await refresh()
-          setOk('Riwayat terhapus.')
-          okTimer.current = window.setTimeout(() => setOk(null), 5000)
-        } catch (e: any) {
-          setErr(String(e.message ?? e))
-        } finally {
-          setBusy(false)
-          setShowDelete(null)
-        }
-      },
-    })
-  }
+  // Filter sisi klien agar responsif
+  const shown = (movements ?? []).filter((m) => {
+    if (filters.type && m.type !== filters.type) return false
+    const day = m.moved_at?.slice(0, 10)
+    if (filters.from && day && day < filters.from) return false
+    if (filters.to && day && day > filters.to) return false
+    return true
+  })
 
-  function cancelDelete() { setShowDelete(null) }
+  const hasFilter = Boolean(filters.type || filters.from || filters.to)
 
   return (
     <>
       <PageHeader title="Riwayat transaksi" subtitle="Lihat semua rekam stok masuk, keluar, dan koreksi." />
+
+      {ok && <SuccessBanner msg={ok} />}
       <ErrorBanner msg={err} />
 
       <section className="card p-gutter-md flex flex-col gap-gutter-md">
-        <form className="flex flex-col gap-2">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="flex-1">
-              <Field label="Barang">
-                <select
-                  className="input"
-                  value={filters.product_id || ''}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, product_id: e.target.value || undefined }))}
-                >
-                  <option value="">— Semua barang —</option>
-                </select>
-              </Field>
-            </div>
-            <div className="flex-1">
-              <Field label="Tipe">
-                <select
-                  className="input"
-                  value={filters.type || ''}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, type: e.target.value as Filters['type'] }))}
-                >
-                  <option value="">— Semua tipe —</option>
-                  {Object.keys(TYPE_META).map((t) => (
-                    <option key={t} value={t}>{TYPE_META[t].label}</option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div className="flex-1">
-              <Field label="Dari tanggal">
-                <input
-                  className="input"
-                  type="date"
-                  value={filters.from || ''}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value || undefined }))}
-                />
-              </Field>
-            </div>
-            <div className="flex-1">
-              <Field label="Sampai tanggal">
-                <input
-                  className="input"
-                  type="date"
-                  value={filters.to || ''}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value || undefined }))}
-                />
-              </Field>
-            </div>
+        <form className="flex flex-col gap-gutter-sm" onSubmit={(e) => e.preventDefault()}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+            <Field label="Tipe">
+              <select
+                className="input"
+                value={filters.type || ''}
+                onChange={(e) => setFilters((prev) => ({ ...prev, type: e.target.value as Filters['type'] }))}
+              >
+                <option value="">— Semua tipe —</option>
+                {Object.keys(TYPE_META).map((t) => (
+                  <option key={t} value={t}>{TYPE_META[t].label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Dari tanggal">
+              <input
+                className="input"
+                type="date"
+                value={filters.from || ''}
+                onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value || undefined }))}
+              />
+            </Field>
+            <Field label="Sampai tanggal">
+              <input
+                className="input"
+                type="date"
+                value={filters.to || ''}
+                onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value || undefined }))}
+              />
+            </Field>
           </div>
 
-          <div className="flex gap-2">
-            <button type="button" className="btn-secondary flex-1" onClick={refresh}>
-              <span className="material-symbols-outlined" aria-hidden>autorenew</span>Baru
+          <div className="flex gap-gutter-sm">
+            <button type="button" className="btn-secondary" onClick={refresh} disabled={busy}>
+              <span className="material-symbols-outlined text-title-lg" aria-hidden>autorenew</span>
+              <span>{busy ? 'Memuat…' : 'Muat ulang'}</span>
             </button>
-            {Object.keys(filters).some((k) => filters[k as keyof Filters]) && (
-              <button type="button" className="btn-danger flex-1" onClick={() => setFilters({})}>
-                <span className="material-symbols-outlined" aria-hidden>refresh</span>Reset
+            {hasFilter && (
+              <button type="button" className="btn-secondary" onClick={() => setFilters({})}>
+                <span className="material-symbols-outlined text-title-lg" aria-hidden>refresh</span>
+                <span>Reset filter</span>
               </button>
             )}
           </div>
         </form>
 
-        {showDelete && (
-          <div role="alert" className="card p-gutter-md rounded bg-error-container text-error-on-container">
-            <p className="font-body-md">Yakin ingin menghapus rekaman <strong>{showDelete.id}</strong>? Tindakan ini <span className="font-semibold text-error">TIDAK BISA DIKEMBALIKAN</span>.</p>
-            <div className="flex gap-2 mt-3">
-              <button className="btn-danger" onClick={cancelDelete}>Batal</button>
-              <button className="btn-primary" onClick={showDelete.confirm}>Hapus</button>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-3">
-          {movements ? (
-            <ul className="divide-y divide-line-soft max-h-[50vh] overflow-y-auto">
-              {movements.map((m) => {
+        {movements ? (
+          shown.length === 0 ? (
+            <EmptyState
+              title={hasFilter ? 'Tidak ada transaksi cocok' : 'Belum ada transaksi'}
+              body={
+                hasFilter
+                  ? 'Coba ubah filter tipe atau rentang tanggal.'
+                  : 'Transaksi masuk, keluar, dan koreksi akan muncul di sini.'
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-light-outline-variant max-h-[60vh] overflow-y-auto -mx-gutter-md">
+              {shown.map((m) => {
                 const meta = TYPE_META[m.type]
-                const t = meta ? meta.label : m.type
-                const mk = m.type === 'keluar' ? '−' : m.type === 'masuk' ? '+' : '±'
+                const mk = m.type === 'keluar' ? '−' : m.type === 'masuk' ? '+' : m.quantity >= 0 ? '+' : '−'
+                const qtyCls = m.type === 'masuk' ? 'text-status-safe' : 'text-light-on-surface'
                 return (
-                  <li key={m.id} className="px-3 py-2 flex items-start gap-3">
+                  <li key={m.id} className="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm hover:bg-light-surface-container-low transition-colors duration-state-change">
                     <span className={`material-symbols-outlined ${meta.cls}`} aria-hidden>{meta.icon}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-body-md text-ink truncate">
+                      <p className="font-title text-title-md text-light-on-surface truncate">
                         {m.products?.name ?? 'Barang tak dikenal'}
+                      </p>
+                      <p className="font-body text-body-md text-light-on-surface-variant truncate">
+                        {meta.label}
                         {m.type === 'masuk' && m.supplier ? ` • ${m.supplier}` : ''}
                         {m.type === 'keluar' && m.destination ? ` • ${m.destination}` : ''}
-                      </p>
-                      <p className="font-label-md text-ink-soft">
-                        {t} {m.reason ? ` — ${m.reason}` : ''} • {formatDateTime(m.created_at)}
+                        {m.products?.shelf_location ? ` • Rak ${m.products.shelf_location}` : ''}
+                        {m.reason ? ` — ${m.reason}` : ''} • {formatDateTime(m.moved_at ?? m.created_at)}
                       </p>
                     </div>
-                    <span className="font-title-md text-ink tabular-nums shrink-0">
+                    <span className={`font-headline text-title-lg tabular-nums shrink-0 ${qtyCls}`}>
                       {mk}{formatNum(Math.abs(m.quantity))} {m.products?.base_unit ?? ''}
                     </span>
                   </li>
                 )
               })}
-              {movements.length === 0 && (
-                <li className="p-3 font-body-md text-ink-soft text-center">Belum ada transaksi tercatat.</li>
-              )}
             </ul>
-          ) : (
-            <EmptyState title="Memuat riwayat" body="Sedang memuat data transaksi..." />
-          )}
-        </div>
+          )
+        ) : (
+          <p className="font-body text-body-md text-light-on-surface-variant">Memuat riwayat…</p>
+        )}
       </section>
-
-      {ok && (
-        <div role="status" className="rounded bg-safe-bg text-safe-on p-3 font-body-md flex items-center gap-2">
-          <span className="material-symbols-outlined" aria-hidden>check_circle</span>{ok}
-        </div>
-      )}
     </>
   )
 }

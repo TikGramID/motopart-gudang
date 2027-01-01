@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 body {
-  @apply bg-surface text-ink font-sans antialiased;
+  @apply bg-light-surface text-light-on-surface font-body antialiased;
 }
 
 .material-symbols-outlined {
@@ -24,4 +24,54 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom component styles - use standard tailwind utilities in components directly */
+/* Focus ring konsisten untuk input dan select */
+input:focus, select:focus, textarea:focus {
+  @apply outline-none ring-1 ring-accent;
+}
+
+/* Utility tombol */
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-gutter-sm min-h-touch-min px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-gutter-sm min-h-touch-min px-gutter-lg py-gutter-sm rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change;
+}
+
+.btn-icon {
+  @apply inline-flex items-center justify-center min-w-touch-min min-h-touch-min rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change;
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-gutter-sm min-h-touch-min px-gutter-lg py-gutter-sm rounded bg-light-error text-light-on-error font-label text-label-lg hover:bg-light-error-container transition-colors duration-state-change;
+}
+
+/* Badge status stok */
+.badge-safe {
+  @apply inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-status-safe-bg text-on-status-safe-bg font-label text-label-md;
+}
+.badge-low {
+  @apply inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-status-low-bg text-on-status-low-bg font-label text-label-md;
+}
+.badge-empty {
+  @apply inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-status-empty-bg text-on-status-empty-bg font-label text-label-md;
+}
+.badge-dot {
+  @apply w-2 h-2 rounded-full;
+}
+
+/* Card standar */
+.card {
+  @apply bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden;
+}
+.card-elevated {
+  @apply h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm;
+}
+.card-interactive {
+  @apply bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden;
+}
+
+/* Input field bawaan */
+.input {
+  @apply min-h-touch-min rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md px-gutter-md focus:border-accent focus:ring-1 focus:ring-accent;
+}

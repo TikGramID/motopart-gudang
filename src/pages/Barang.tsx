@@ -8,9 +8,16 @@ import {
   adjustStock,
   hasMovements,
 } from '../lib/api'
-import { formatNum, formatRp } from '../lib/format'
+import { formatNum } from '../lib/format'
 import type { MotorModel, Product } from '../lib/types'
-import { PageHeader, ErrorBanner, StatusBadge, Modal, Field, EmptyState } from '../components/ui'
+import {
+  PageHeader,
+  ErrorBanner,
+  StatusBadge,
+  Modal,
+  Field,
+  EmptyState,
+} from '../components/ui'
 
 const PART_TYPES = [
   { v: 'ori', l: 'Ori (Original)' },
@@ -93,99 +100,163 @@ export default function Barang() {
         subtitle="Cari part, cek sisa stok dan lokasi rak, lalu langsung catat keluar."
         action={
           <button className="btn-primary" onClick={() => setEditing('new')}>
-            <span className="material-symbols-outlined" aria-hidden>add</span>Tambah barang
+            <span className="material-symbols-outlined text-title-lg" aria-hidden>add</span>
+            <span>Tambah barang</span>
           </button>
         }
       />
 
       <ErrorBanner msg={err} />
 
-      <section className="card p-gutter-md flex flex-col md:flex-row gap-gutter-md md:items-end" aria-label="Pencarian dan filter">
+      <section aria-label="Pencarian dan filter" className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col md:flex-row gap-gutter-md items-stretch md:items-end">
         <div className="flex-1">
           <Field label="Cari nama, part number, SKU, atau tipe motor">
             <div className="relative flex items-center">
-              <span className="material-symbols-outlined absolute left-3 text-ink-soft pointer-events-none" aria-hidden>search</span>
+              <span aria-hidden className="material-symbols-outlined absolute left-gutter-md text-light-on-surface-variant text-title-lg pointer-events-none">search</span>
               <input
+                id="search-input"
                 type="search"
-                className="input pl-10"
                 placeholder="Ketik misalnya: Beat, 06455, SKU-0142, atau kampas rem…"
+                className="min-h-touch-min w-full rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-lg pl-11 pr-gutter-md focus:border-accent focus:ring-1 focus:ring-accent"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
           </Field>
         </div>
-        <Field label="Kategori">
-          <select className="input md:w-44" value={fKategori} onChange={(e) => setFKategori(e.target.value)}>
+        <label className="flex flex-col gap-gutter-xs md:w-48">
+          <span className="font-label text-label-md text-light-on-surface">Kategori</span>
+          <select
+            id="filter-kategori"
+            className="min-h-touch-min rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md px-gutter-md focus:border-accent focus:ring-1 focus:ring-accent"
+            value={fKategori}
+            onChange={(e) => setFKategori(e.target.value)}
+          >
             <option value="">Semua kategori</option>
             {categories.map((c) => <option key={c}>{c}</option>)}
           </select>
-        </Field>
-        <Field label="Merek part">
-          <select className="input md:w-40" value={fMerek} onChange={(e) => setFMerek(e.target.value)}>
+        </label>
+        <label className="flex flex-col gap-gutter-xs md:w-44">
+          <span className="font-label text-label-md text-light-on-surface">Merek</span>
+          <select
+            id="filter-merek"
+            className="min-h-touch-min rounded bg-light-surface-container-lowest border border-light-outline text-light-on-surface font-body text-body-md px-gutter-md focus:border-accent focus:ring-1 focus:ring-accent"
+            value={fMerek}
+            onChange={(e) => setFMerek(e.target.value)}
+          >
             <option value="">Semua merek</option>
             {brands.map((b) => <option key={b}>{b}</option>)}
           </select>
-        </Field>
-        <label className="flex items-center gap-2 min-h-touch-min font-body-md text-ink-soft">
-          <input type="checkbox" checked={showNonActive} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setShowNonActive(e.target.checked)} />
-          Tampilkan nonaktif
         </label>
       </section>
 
-      {!products ? (
-        <p className="font-body-md text-ink-soft">Memuat barang…</p>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="Barang tidak ditemukan"
-          body="Tidak ada sparepart yang cocok dengan kata kunci atau filter tersebut. Coba periksa part number atau reset filter."
+      <label className="flex items-center gap-gutter-sm min-h-touch-min font-body text-body-md text-light-on-surface-variant w-fit">
+        <input
+          type="checkbox"
+          checked={showNonActive}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setShowNonActive(e.target.checked)}
+          className="min-h-[18px] min-w-[18px] rounded border-light-outline text-accent"
         />
+        Tampilkan barang nonaktif
+      </label>
+
+      {!products ? (
+        <p className="font-body text-body-md text-light-on-surface-variant">Memuat barang…</p>
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col gap-gutter-md">
+          <EmptyState
+            title="Barang tidak ditemukan"
+            body="Tidak ada sparepart yang cocok dengan kata kunci atau filter tersebut. Coba periksa part number atau reset filter."
+          />
+          <button
+            type="button"
+            className="btn-secondary self-center"
+            onClick={() => {
+              setQ('')
+              setFKategori('')
+              setFMerek('')
+            }}
+          >
+            Reset pencarian
+          </button>
+        </div>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[760px]">
-            <thead className="bg-surface-low border-b border-line-soft">
+        <div id="inventory-table-wrap" className="card-interactive overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[860px]">
+            <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
               <tr>
-                <th className="th">Nama Barang &amp; Kode</th>
-                <th className="th">Cocok untuk motor</th>
-                <th className="th">Lokasi Rak</th>
-                <th className="th text-right">Stok</th>
-                <th className="th">Status</th>
-                <th className="th text-right">Aksi</th>
+                <th className="py-gutter-sm px-gutter-md">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Nama Barang &amp; Kode</span>
+                </th>
+                <th className="py-gutter-sm px-gutter-md">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Cocok untuk motor</span>
+                </th>
+                <th className="py-gutter-sm px-gutter-md">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Lokasi Rak</span>
+                </th>
+                <th className="py-gutter-sm px-gutter-md text-right">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Stok</span>
+                </th>
+                <th className="py-gutter-sm px-gutter-md">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Status</span>
+                </th>
+                <th className="py-gutter-sm px-gutter-md text-right">
+                  <span className="font-label text-label-md text-light-on-surface-variant">Aksi cepat</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-soft">
+            <tbody className="divide-y divide-light-outline-variant">
               {filtered.map((p) => (
-                <tr key={p.id} className={`hover:bg-surface-low transition-colors ${p.is_active ? '' : 'opacity-60'}`}>
-                  <td className="td">
-                    <span className="font-title-md text-ink block">{p.name}</span>
-                    <span className="font-mono-sm text-ink-soft">
+                <tr
+                  key={p.id}
+                  className={`hover:bg-light-surface-container-low transition-colors duration-state-change ${p.is_active ? '' : 'opacity-60'}`}
+                >
+                  <td className="py-gutter-md px-gutter-md">
+                    <span className="font-title text-title-md text-light-on-surface block">{p.name}</span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant">
                       {p.sku}
                       {p.part_number ? ` • ${p.part_number}` : ''}
                     </span>
-                    {!p.is_active && <span className="ml-2 font-label-md text-ink-soft">(nonaktif)</span>}
+                    {!p.is_active && <span className="ml-2 font-label text-label-md text-light-on-surface-variant">(nonaktif)</span>}
                   </td>
-                  <td className="td font-body-md text-ink max-w-[220px]">{compatText(p)}</td>
-                  <td className="td">
-                    <span className="font-mono-md text-ink bg-surface-low px-2 py-1 rounded">
+                  <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface max-w-[220px]">
+                    {compatText(p)}
+                  </td>
+                  <td className="py-gutter-md px-gutter-md">
+                    <span className="font-mono text-mono-md text-light-on-surface bg-light-surface-container-low px-gutter-sm py-gutter-xs rounded">
                       {p.shelf_location ?? '—'}
                     </span>
                   </td>
-                  <td className="td text-right font-headline-md text-ink tabular-nums">
-                    {formatNum(p.stock_base)} {p.base_unit}
+                  <td className="py-gutter-md px-gutter-md text-right">
+                    <span className="font-headline text-headline-md text-light-on-surface tabular-nums">
+                      {formatNum(p.stock_base)} {p.base_unit}
+                    </span>
                   </td>
-                  <td className="td"><StatusBadge p={p} /></td>
-                  <td className="td text-right whitespace-nowrap">
-                    <button className="btn-secondary !min-h-9 !px-3 mr-1" onClick={() => setStockEdit(p)}>
-                      Edit stok
-                    </button>
-                    <button className="btn-secondary !min-h-9 !px-3 mr-1" onClick={() => setEditing(p)}>
-                      Edit
-                    </button>
-                    {p.is_active && p.stock_base > 0 && (
-                      <button className="btn-primary !min-h-9 !px-3" onClick={() => nav('/keluar')}>
-                        Catat keluar
+                  <td className="py-gutter-md px-gutter-md">
+                    <StatusBadge p={p} />
+                  </td>
+                  <td className="py-gutter-md px-gutter-md text-right">
+                    <div className="flex items-center justify-end gap-gutter-sm">
+                      <button type="button" className="btn-icon" title="Edit stok (koreksi)" onClick={() => setStockEdit(p)}>
+                        <span className="material-symbols-outlined text-title-lg" aria-hidden>inventory</span>
                       </button>
-                    )}
+                      <button type="button" className="btn-icon" title="Edit barang" onClick={() => setEditing(p)}>
+                        <span className="material-symbols-outlined text-title-lg" aria-hidden>edit</span>
+                      </button>
+                      {!p.is_active ? (
+                        <button type="button" disabled className="btn-secondary disabled:opacity-60 cursor-not-allowed">
+                          Nonaktif
+                        </button>
+                      ) : p.stock_base > 0 ? (
+                        <button type="button" className="btn-primary" onClick={() => nav(`/keluar?produk=${p.id}`)}>
+                          Catat keluar
+                        </button>
+                      ) : (
+                        <button type="button" disabled className="btn-secondary disabled:opacity-60 cursor-not-allowed">
+                          Stok habis
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -203,7 +274,6 @@ export default function Barang() {
             setEditing(null)
             reload()
           }}
-          onError={(m) => setErr(m)}
         />
       )}
 
@@ -215,7 +285,6 @@ export default function Barang() {
             setStockEdit(null)
             reload()
           }}
-          onError={(m) => setErr(m)}
         />
       )}
     </>
@@ -227,13 +296,11 @@ function ProductModal({
   models,
   onClose,
   onSaved,
-  onError,
 }: {
   product: Product | null
   models: MotorModel[]
   onClose: () => void
   onSaved: () => void
-  onError: (m: string) => void
 }) {
   const [f, setF] = useState({
     sku: product?.sku ?? '',
@@ -266,9 +333,6 @@ function ProductModal({
       setLocalErr('SKU dan nama barang wajib diisi.')
       return
     }
-    if (product && !product.is_active && !f.is_active) {
-      // tidak masalah
-    }
     const num = (s: string) => (s.trim() === '' ? null : Number(s))
     const input = {
       sku: f.sku.trim(),
@@ -299,7 +363,6 @@ function ProductModal({
       const msg = String(e.message ?? e)
       if (msg.includes('duplicate') || msg.includes('unique')) setLocalErr('SKU sudah dipakai barang lain. SKU harus unik.')
       else setLocalErr(msg)
-      onError(null as any)
       setBusy(false)
     }
   }
@@ -356,7 +419,7 @@ function ProductModal({
           <input className="input" placeholder="pcs / btl / set" value={f.base_unit} onChange={(e) => set('base_unit', e.target.value)} />
         </Field>
         <Field label="Isi per dus (konversi)">
-          <div className="flex gap-2">
+          <div className="flex gap-gutter-sm">
             <input className="input" type="number" min="1" placeholder="24" value={f.pack_size} onChange={(e) => set('pack_size', e.target.value)} />
             <input className="input" placeholder="dus" value={f.pack_unit} onChange={(e) => set('pack_unit', e.target.value)} />
           </div>
@@ -385,33 +448,34 @@ function ProductModal({
       <datalist id="kat-list"><option value="Rem" /><option value="Mesin & CVT" /><option value="Oli & Cairan" /><option value="Kelistrikan" /><option value="Bodi" /></datalist>
 
       <Field label="Cocok untuk motor (pilih satu atau lebih)">
-        <div className="max-h-44 overflow-y-auto rounded border border-line-soft divide-y divide-line-soft">
-          {models.length === 0 && <p className="p-3 font-body-md text-ink-soft">Belum ada data motor.</p>}
+        <div className="max-h-44 overflow-y-auto rounded border border-light-outline-variant divide-y divide-light-outline-variant">
+          {models.length === 0 && <p className="p-gutter-md font-body text-body-md text-light-on-surface-variant">Belum ada data motor.</p>}
           {models.map((m) => (
-            <label key={m.id} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-low cursor-pointer">
+            <label key={m.id} className="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm hover:bg-light-surface-container-low cursor-pointer">
               <input
                 type="checkbox"
                 checked={selected.includes(m.id)}
                 onChange={(e) =>
                   setSelected((prev) => (e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id)))
                 }
+                className="min-h-[18px] min-w-[18px] rounded border-light-outline text-accent"
               />
-              <span className="font-body-md text-ink">
+              <span className="font-body text-body-md text-light-on-surface">
                 {m.brand} {m.model}
-                {m.year_from ? ` (${m.year_from}${m.year_to ? `–${m.year_to}` : '+}'}` : ''}
+                {m.year_from ? ` (${m.year_from}${m.year_to ? `–${m.year_to}` : '+'})` : ''}
               </span>
             </label>
           ))}
         </div>
       </Field>
 
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-gutter-sm">
         {product && (
           <button type="button" className="btn-danger" onClick={toggleActive} disabled={busy}>
             {product.is_active ? 'Nonaktifkan barang' : 'Aktifkan barang'}
           </button>
         )}
-        <div className="flex gap-2 ml-auto">
+        <div className="flex gap-gutter-sm ml-auto">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>Batal</button>
           <button type="button" className="btn-primary" onClick={save} disabled={busy}>
             {busy ? 'Menyimpan…' : 'Simpan barang'}
@@ -426,12 +490,10 @@ function StockModal({
   product,
   onClose,
   onSaved,
-  onError,
 }: {
   product: Product
   onClose: () => void
   onSaved: () => void
-  onError: (m: string) => void
 }) {
   const [val, setVal] = useState(String(product.stock_base))
   const [reason, setReason] = useState('')
@@ -452,7 +514,6 @@ function StockModal({
     } catch (e: any) {
       const msg = String(e.message ?? e)
       setLocalErr(msg.includes('negative') || msg.includes('minus') ? 'Stok tidak boleh minus.' : msg)
-      onError(null as any)
       setBusy(false)
     }
   }
@@ -460,8 +521,8 @@ function StockModal({
   const delta = Number(val) - product.stock_base
   return (
     <Modal title="Edit stok" onClose={onClose}>
-      <p className="font-body-md text-ink-soft">
-        {product.name} — stok saat ini <strong className="text-ink tabular-nums">{formatNum(product.stock_base)} {product.base_unit}</strong>.
+      <p className="font-body text-body-md text-light-on-surface-variant">
+        {product.name} — stok saat ini <strong className="text-light-on-surface tabular-nums">{formatNum(product.stock_base)} {product.base_unit}</strong>.
         Perubahan otomatis dicatat sebagai koreksi.
       </p>
       <ErrorBanner msg={localErr} />
@@ -472,11 +533,11 @@ function StockModal({
         <input className="input" placeholder="mis. stok opname" value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       {Number.isFinite(delta) && delta !== 0 && (
-        <p className="font-label-md text-ink-soft">
+        <p className="font-label text-label-md text-light-on-surface-variant">
           Selisih: <span className="tabular-nums">{delta > 0 ? '+' : '−'}{formatNum(Math.abs(delta))} {product.base_unit}</span>
         </p>
       )}
-      <div className="flex gap-2 justify-end">
+      <div className="flex gap-gutter-sm justify-end">
         <button className="btn-secondary" onClick={onClose} disabled={busy}>Batal</button>
         <button className="btn-primary" onClick={save} disabled={busy || delta === 0}>
           {busy ? 'Menyimpan…' : 'Simpan stok'}

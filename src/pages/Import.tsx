@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { importProducts } from '../lib/api'
-import { ErrorBanner } from '../components/ui'
+import { PageHeader, ErrorBanner, SuccessBanner } from '../components/ui'
 
 // @ts-ignore - xlsx types not declared in @types
 import * as XLSX from 'xlsx'
@@ -82,56 +82,63 @@ export default function ImportPage() {
 
   return (
     <>
+      <PageHeader
+        title="Import Data Barang"
+        subtitle="Unggah file CSV atau XLSX untuk menambah banyak barang sekaligus."
+      />
+
+      <ErrorBanner msg={err} />
+      {ok && <SuccessBanner msg={ok} />}
+
       <section className="card p-gutter-md flex flex-col gap-gutter-md">
-        <div className="flex gap-2 items-center">
-          <label className="btn-secondary">
-            <input type="file" accept=".csv,.xlsx,.xls" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            Upload file CSV / XLSX
+        <div className="flex flex-wrap gap-gutter-sm items-center">
+          <label className="btn-secondary cursor-pointer">
+            <span className="material-symbols-outlined text-title-lg" aria-hidden>upload_file</span>
+            <span>Upload file CSV / XLSX</span>
+            <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </label>
           {file && (
-            <button className="btn-danger" onClick={() => setFile(null)}>Batal</button>
+            <button type="button" className="btn-secondary" onClick={() => { setFile(null); setPreviewRows([]) }}>
+              Batal
+            </button>
           )}
           {file && previewRows.length > 0 && (
-            <button className="btn-primary" onClick={handleImport} disabled={busy}>
+            <button type="button" className="btn-primary" onClick={handleImport} disabled={busy}>
               {busy ? 'Mengimpor…' : 'Impor data'}
             </button>
           )}
         </div>
 
         {file && !previewRows.length && (
-          <div>
-            <p className="font-body-md text-ink-soft">Memproses…</p>
-          </div>
+          <p className="font-body text-body-md text-light-on-surface-variant">Memproses…</p>
         )}
 
         {previewRows.length > 0 && (
           <div className="overflow-x-auto max-h-[60vh]">
-            <table className="w-full text-left border-collapse">
-              <thead>
+            <table className="w-full text-left border-collapse min-w-[760px]">
+              <thead className="bg-light-surface-container-low border-b border-light-outline-variant sticky top-0">
                 <tr>
-                  <th className="th">SKU</th>
-                  <th className="th">Nama</th>
-                  <th className="th">Merek</th>
-                  <th className="th">Kategori</th>
-                  <th className="th">Satuan</th>
-                  <th className="th">Harga beli</th>
-                  <th className="th">Harga eceran</th>
-                  <th className="th">Stok minimum</th>
-                  <th className="th">Aksi</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">SKU</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Nama</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Merek</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Kategori</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Satuan</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Harga beli</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Harga eceran</th>
+                  <th className="py-gutter-sm px-gutter-md font-label text-label-md text-light-on-surface-variant">Stok minimum</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-light-outline-variant">
                 {previewRows.map((r, i) => (
-                  <tr key={i}>
-                    <td className="td font-mono text-ink">{r.sku || ''}</td>
-                    <td className="td">{r.name || ''}</td>
-                    <td className="td">{r.brand || ''}</td>
-                    <td className="td">{r.category || ''}</td>
-                    <td className="td">{r.base_unit || ''} × {r.pack_size || ''}</td>
-                    <td className="td"><input type="number" min="0" value={Number(r.purchase_price ?? 0)} className="input tabular-nums" /></td>
-                    <td className="td"><input type="number" min="0" value={Number(r.retail_price ?? 0)} className="input tabular-nums" /></td>
-                    <td className="td"><input type="number" min="0" value={Number(r.min_stock ?? 0)} className="input tabular-nums" /></td>
-                    <td className="td"><button className="btn-warning">Skip</button> <button className="btn-success">Terima</button></td>
+                  <tr key={i} className="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                    <td className="py-gutter-md px-gutter-md font-mono text-mono-sm text-light-on-surface">{r.sku || ''}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface">{r.name || ''}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface">{r.brand || ''}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface">{r.category || ''}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface">{r.base_unit || ''}{r.pack_size ? ` × ${r.pack_size}` : ''}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface tabular-nums text-right">{Number(r.purchase_price ?? 0).toLocaleString('id-ID')}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface tabular-nums text-right">{Number(r.retail_price ?? 0).toLocaleString('id-ID')}</td>
+                    <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface tabular-nums text-right">{Number(r.min_stock ?? 0).toLocaleString('id-ID')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -139,21 +146,13 @@ export default function ImportPage() {
           </div>
         )}
 
-        {file && imported ? (
-          <div role="status" className="rounded bg-safe-bg text-safe-on p-3 font-body-md flex items-center gap-2">
-            <span className="material-symbols-outlined" aria-hidden>check_circle</span>{imported.ok} diterima
-            {imported.fail > 0 && <span className="text-error">× {imported.fail} gagal</span>}
+        {file && imported && (
+          <div role="status" className="bg-status-safe-bg text-on-status-safe-bg border border-status-safe rounded-md p-gutter-md flex items-center gap-gutter-sm">
+            <span className="material-symbols-outlined text-title-lg" aria-hidden>check_circle</span>
+            <span className="font-label text-label-lg">{imported.ok} baris diterima</span>
           </div>
-        ) : null}
+        )}
       </section>
-
-      {err && <ErrorBanner msg={err} />}
-
-      {ok && (
-        <div role="status" className="rounded bg-safe-bg text-safe-on p-3 font-body-md flex items-center gap-2">
-          <span className="material-symbols-outlined" aria-hidden>check_circle</span>{ok}
-        </div>
-      )}
     </>
   )
 }
